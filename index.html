@@ -1,0 +1,1345 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#000000">
+    <title>Lily Point-Lines</title>
+    <style>
+        :root {
+            --hud-bg: rgba(18, 18, 22, 0.58);
+            --hud-border: rgba(255, 255, 255, 0.14);
+            --hud-text: rgba(255, 255, 255, 0.9);
+            --hud-muted: rgba(255, 255, 255, 0.62);
+            --accent: #f472b6;
+        }
+
+        html,
+        body {
+            margin: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            overflow: hidden;
+            overscroll-behavior: none;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            touch-action: none;
+            opacity: 0;
+            transition: opacity 0.6s ease-out;
+        }
+
+        canvas.ready {
+            opacity: 1;
+        }
+
+        .hint {
+            position: fixed;
+            top: max(14px, env(safe-area-inset-top));
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 7px 14px;
+            border-radius: 999px;
+            background: var(--hud-bg);
+            border: 1px solid var(--hud-border);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            color: var(--hud-muted);
+            font-size: 12px;
+            letter-spacing: 0.02em;
+            white-space: nowrap;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.45s ease;
+            z-index: 10;
+        }
+
+        .hint.visible {
+            opacity: 1;
+        }
+
+        .hud {
+            position: fixed;
+            bottom: max(16px, env(safe-area-inset-bottom));
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px;
+            border-radius: 999px;
+            background: var(--hud-bg);
+            border: 1px solid var(--hud-border);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+            z-index: 10;
+            transition: opacity 0.35s ease, transform 0.35s ease;
+        }
+
+        .hud.hidden {
+            opacity: 0;
+            pointer-events: none;
+            transform: translateX(-50%) translateY(12px);
+        }
+
+        .btn {
+            appearance: none;
+            border: 0;
+            background: transparent;
+            color: var(--hud-text);
+            font-size: 12.5px;
+            font-weight: 500;
+            padding: 8px 13px;
+            min-height: 36px;
+            border-radius: 999px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: background 0.2s ease, transform 0.12s ease;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .btn:active {
+            transform: scale(0.95);
+            background: rgba(255, 255, 255, 0.16);
+        }
+
+        .btn.active {
+            color: var(--accent);
+        }
+
+        .btn svg {
+            width: 14px;
+            height: 14px;
+            fill: currentColor;
+            flex-shrink: 0;
+        }
+
+        .divider {
+            width: 1px;
+            height: 18px;
+            background: var(--hud-border);
+        }
+
+        .ui-toggle {
+            position: fixed;
+            bottom: max(18px, env(safe-area-inset-bottom));
+            right: max(16px, env(safe-area-inset-right));
+            width: 36px;
+            height: 36px;
+            border-radius: 999px;
+            border: 1px solid var(--hud-border);
+            background: var(--hud-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            color: var(--hud-muted);
+            display: grid;
+            place-items: center;
+            cursor: pointer;
+            z-index: 11;
+            -webkit-tap-highlight-color: transparent;
+            transition: color 0.2s ease, background 0.2s ease;
+        }
+
+        .ui-toggle:hover {
+            color: var(--hud-text);
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        .fallback {
+            position: fixed;
+            inset: 0;
+            display: none;
+            place-items: center;
+            color: var(--hud-muted);
+            font-size: 14px;
+            text-align: center;
+            padding: 24px;
+        }
+
+        /* Glassmorphic Lyrics Panel */
+        .lyrics-panel {
+            position: fixed;
+            right: max(28px, 4vw);
+            top: 50%;
+            transform: translateY(-50%) translateX(28px) scale(0.97);
+            width: min(44vw, 500px);
+            height: min(68vh, 540px);
+            display: flex;
+            flex-direction: column;
+            border-radius: 24px;
+            background: linear-gradient(145deg, rgba(255, 255, 255, 0.09), rgba(20, 14, 22, 0.52));
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            box-shadow:
+                0 24px 60px rgba(0, 0, 0, 0.55),
+                inset 0 1px 0 rgba(255, 255, 255, 0.18);
+            backdrop-filter: blur(22px) saturate(140%);
+            -webkit-backdrop-filter: blur(22px) saturate(140%);
+            opacity: 0;
+            pointer-events: none;
+            z-index: 9;
+            overflow: hidden;
+            transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+                        transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .lyrics-panel.active {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateY(-50%) translateX(0) scale(1);
+        }
+
+        .lyrics-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 16px 20px 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .song-meta {
+            min-width: 0;
+        }
+
+        .song-title {
+            color: var(--hud-text);
+            font-size: 14px;
+            font-weight: 600;
+            letter-spacing: 0.01em;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .eq-bars {
+            display: inline-flex;
+            align-items: flex-end;
+            gap: 2px;
+            height: 12px;
+        }
+
+        .eq-bars span {
+            width: 2.5px;
+            background: var(--accent);
+            border-radius: 2px;
+            height: 4px;
+            animation: eq 0.9s ease-in-out infinite alternate;
+        }
+
+        .eq-bars span:nth-child(2) { animation-delay: 0.2s; }
+        .eq-bars span:nth-child(3) { animation-delay: 0.4s; }
+        .lyrics-panel:not(.playing) .eq-bars span {
+            animation-play-state: paused;
+            height: 4px;
+        }
+
+        @keyframes eq {
+            0% { height: 3px; }
+            100% { height: 12px; }
+        }
+
+        .song-time {
+            color: var(--hud-muted);
+            font-size: 11.5px;
+            margin-top: 2px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .lyrics-progress {
+            width: 100%;
+            height: 3px;
+            background: rgba(255, 255, 255, 0.08);
+            cursor: pointer;
+            position: relative;
+        }
+
+        .lyrics-progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #f472b6, #fb7185);
+            transition: width 0.12s linear;
+        }
+
+        .lyrics-scroll {
+            flex: 1;
+            overflow-y: auto;
+            padding: 28px 22px 44px;
+            scroll-behavior: smooth;
+            mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 86%, transparent 100%);
+            -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 86%, transparent 100%);
+            scrollbar-width: none;
+        }
+
+        .lyrics-scroll::-webkit-scrollbar {
+            display: none;
+        }
+
+        .lyric-line {
+            padding: 9px 10px;
+            margin: 2px 0;
+            border-radius: 10px;
+            color: rgba(255, 255, 255, 0.42);
+            font-size: clamp(15px, 1.5vw, 19px);
+            font-weight: 500;
+            line-height: 1.45;
+            cursor: pointer;
+            transform-origin: left center;
+            transition: color 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                        text-shadow 0.35s ease, background 0.35s ease;
+        }
+
+        .lyric-line:hover {
+            color: rgba(255, 255, 255, 0.72);
+        }
+
+        .lyric-line.past {
+            color: rgba(255, 255, 255, 0.32);
+        }
+
+        .lyric-line.current {
+            color: #fff;
+            font-weight: 600;
+            transform: scale(1.04);
+            background: rgba(244, 114, 182, 0.12);
+            text-shadow: 0 0 18px rgba(244, 114, 182, 0.55);
+        }
+
+        .lyrics-footer {
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            background: rgba(12, 10, 16, 0.35);
+        }
+
+        .lyrics-controls {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            padding: 10px 16px 12px;
+        }
+
+        .ctrl-btn {
+            appearance: none;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            background: rgba(255, 255, 255, 0.07);
+            color: var(--hud-text);
+            height: 38px;
+            padding: 0 13px;
+            border-radius: 999px;
+            font-size: 12.5px;
+            font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+            transition: background 0.2s ease, transform 0.12s ease;
+        }
+
+        .ctrl-btn:hover {
+            background: rgba(255, 255, 255, 0.14);
+        }
+
+        .ctrl-btn:active {
+            transform: scale(0.94);
+        }
+
+        .ctrl-btn.primary {
+            width: 44px;
+            height: 44px;
+            padding: 0;
+            background: linear-gradient(135deg, #f472b6, #fb7185);
+            border-color: transparent;
+            color: #fff;
+            box-shadow: 0 6px 20px rgba(244, 114, 182, 0.35);
+        }
+
+        .ctrl-btn.primary:hover {
+            filter: brightness(1.08);
+        }
+
+        .ctrl-btn svg {
+            width: 16px;
+            height: 16px;
+            fill: currentColor;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .close-btn {
+            width: 28px;
+            height: 28px;
+            padding: 0;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--hud-muted);
+            font-size: 16px;
+            line-height: 1;
+            display: grid;
+            place-items: center;
+            cursor: pointer;
+            transition: background 0.2s ease, color 0.2s ease;
+        }
+
+        .close-btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+            color: var(--hud-text);
+        }
+
+        @media (max-width: 767px), (orientation: portrait) and (max-width: 900px) {
+            .lyrics-panel {
+                left: 14px;
+                right: 14px;
+                top: auto;
+                bottom: calc(max(16px, env(safe-area-inset-bottom)) + 60px);
+                width: auto;
+                height: 41dvh;
+                border-radius: 20px;
+                transform: translateY(20px) scale(0.98);
+            }
+
+            .lyrics-panel.active {
+                transform: translateY(0) scale(1);
+            }
+
+            .lyrics-header {
+                padding: 12px 16px 10px;
+            }
+
+            .lyrics-scroll {
+                padding: 18px 16px 32px;
+            }
+
+            .lyric-line {
+                font-size: 15.5px;
+                padding: 7px 10px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <canvas id="gl"></canvas>
+    <div id="fallback" class="fallback">WebGL is unavailable on this device or browser.</div>
+    <div id="hint" class="hint">Drag to orbit · Pinch to zoom · Double-tap to reset</div>
+
+    <audio id="bgm" src="song.mp3" preload="metadata"></audio>
+
+    <aside id="lyricsPanel" class="lyrics-panel" aria-label="Synced song lyrics">
+        <div class="lyrics-header">
+            <div class="song-meta">
+                <div class="song-title">
+                    <span class="eq-bars" aria-hidden="true"><span></span><span></span><span></span></span>
+                    <span id="songTitleText">Sunflower — Post Malone</span>
+                </div>
+                <div id="songTime" class="song-time">0:00 / 0:00</div>
+            </div>
+            <div class="header-actions">
+                <button id="btnCloseLyrics" class="close-btn" type="button" aria-label="Close lyrics panel" title="Close">×</button>
+            </div>
+        </div>
+        <div id="lyricsScroll" class="lyrics-scroll"></div>
+        <div class="lyrics-footer">
+            <div id="progressBar" class="lyrics-progress" title="Click to seek">
+                <div id="progressFill" class="lyrics-progress-fill"></div>
+            </div>
+            <div class="lyrics-controls">
+                <button id="btnBack5" class="ctrl-btn" type="button" aria-label="Go back 5 seconds">
+                    <svg viewBox="0 0 24 24"><path d="M11 18V6l-8.5 6 8.5 6zm.5-6l8.5 6V6l-8.5 6z"/></svg>
+                    <span>5s</span>
+                </button>
+                <button id="btnLyricsPlay" class="ctrl-btn primary" type="button" aria-label="Play or pause song">
+                    <svg id="iconLyricsPlay" viewBox="0 0 24 24" style="display:none"><path d="M8 5v14l11-7z"/></svg>
+                    <svg id="iconLyricsPause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+                </button>
+                <button id="btnFwd5" class="ctrl-btn" type="button" aria-label="Forward 5 seconds">
+                    <span>5s</span>
+                    <svg viewBox="0 0 24 24"><path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z"/></svg>
+                </button>
+            </div>
+        </div>
+    </aside>
+
+    <div id="hud" class="hud" role="toolbar" aria-label="Preview controls">
+        <button id="btnSong" class="btn" type="button" aria-label="Play or pause song">
+            <svg id="iconSongPlay" viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>
+            <svg id="iconSongPause" viewBox="0 0 24 24" style="display:none"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+            <span id="songLabel">Play Song</span>
+        </button>
+        <div class="divider"></div>
+        <button id="btnReset" class="btn" type="button" aria-label="Reset view">
+            <svg viewBox="0 0 24 24"><path d="M12 5V2L8 6l4 4V7a5 5 0 1 1-4.9 6h-2.02A7 7 0 1 0 12 5z"/></svg>
+            <span>Reset</span>
+        </button>
+        <div class="divider"></div>
+        <button id="btnQuality" class="btn" type="button" aria-label="Toggle rendering quality">
+            <span id="qualityLabel">Auto</span>
+        </button>
+    </div>
+
+    <button id="btnUi" class="ui-toggle" type="button" aria-label="Toggle controls visibility" title="Toggle controls">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 5c-7 0-10 7-10 7s3 7 10 7 10-7 10-7-3-7-10-7zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8z"/>
+        </svg>
+    </button>
+
+    <script>
+        const TAU = Math.PI * 2;
+        const cv = document.getElementById('gl');
+        const gl = cv.getContext('webgl', {
+            antialias: true,
+            alpha: false,
+            preserveDrawingBuffer: false,
+            powerPreference: 'high-performance'
+        });
+
+        if (!gl) {
+            document.getElementById('fallback').style.display = 'grid';
+            document.getElementById('hud').style.display = 'none';
+            document.getElementById('btnUi').style.display = 'none';
+            throw new Error('WebGL not supported');
+        }
+
+        const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
+        const isSmallScreen = Math.min(window.innerWidth, window.innerHeight) < 768;
+        const isMobile = isCoarsePointer || isSmallScreen;
+
+        // Quality modes: 'auto' (optimized for device), 'high' (full detail), 'eco' (fastest/battery)
+        let qualityMode = 'auto';
+        function getQualityProfile() {
+            const mode = qualityMode === 'auto' ? (isMobile ? 'balanced' : 'high') : qualityMode;
+            if (mode === 'eco') return { density: 0.35, hair: 0.45, conn: 0.45, dprCap: 1.25 };
+            if (mode === 'balanced') return { density: 0.55, hair: 0.65, conn: 0.60, dprCap: 1.5 };
+            return { density: 1.0, hair: 1.0, conn: 1.0, dprCap: 2.0 };
+        }
+
+        let _s = 20261110;
+        function rand() { _s = (_s * 1664525 + 1013904223) >>> 0; return _s / 4294967296; }
+        const rnd = (a, b) => a + rand() * (b - a);
+        const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
+        const smooth = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+        const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+        const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+        const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+        const LIGHT = norm([-0.35, 0.55, 0.78]);
+
+        let PTS = [], HAIR = [], CONN = [], surfSamples = [];
+        function put(arr, p, c, v, seed, flag) {
+            arr.push(p[0], p[1], p[2], c[0], c[1], c[2], v[0], v[1], v[2], seed, flag);
+        }
+
+        function frame(center, axis) {
+            const Z = norm(axis);
+            let X = cross([0, 1, 0], Z); if (Math.hypot(X[0], X[1], X[2]) < 1e-3) X = [1, 0, 0]; X = norm(X);
+            const Y = cross(Z, X);
+            return {
+                pt: p => [center[0] + X[0] * p[0] + Y[0] * p[1] + Z[0] * p[2], center[1] + X[1] * p[0] + Y[1] * p[1] + Z[1] * p[2], center[2] + X[2] * p[0] + Y[2] * p[1] + Z[2] * p[2]],
+                dir: p => [X[0] * p[0] + Y[0] * p[1] + Z[0] * p[2], X[1] * p[0] + Y[1] * p[1] + Z[1] * p[2], X[2] * p[0] + Y[2] * p[1] + Z[2] * p[2]],
+            };
+        }
+
+        function petalSurface(o) {
+            const N = 140, R = new Float32Array(N + 1), Zt = new Float32Array(N + 1), PH = new Float32Array(N + 1);
+            let r = 0.03 * o.L, z = 0;
+            for (let i = 0; i <= N; i++) {
+                const u = i / N, ph = o.phi0 + o.a1 * u + o.a2 * u * u * u;
+                R[i] = r; Zt[i] = z; PH[i] = ph;
+                r += Math.sin(ph) * o.L / N; z += Math.cos(ph) * o.L / N;
+            }
+            const ca = Math.cos(o.az), sa = Math.sin(o.az);
+            const width = u => o.W * Math.pow(Math.sin(Math.PI * Math.pow(clamp(u, 0, 1), 0.78)), 0.72);
+            function pos(u, v) {
+                const uc = clamp(u, 0, 1), f = uc * N, i = Math.min(N - 1, f | 0), t = f - i;
+                const rr = R[i] + (R[i + 1] - R[i]) * t, zz = Zt[i] + (Zt[i + 1] - Zt[i]) * t, ph = PH[i] + (PH[i + 1] - PH[i]) * t;
+                const w = width(uc);
+                const nr = -Math.cos(ph), nz = Math.sin(ph);
+                const tw = o.tw * uc, ct = Math.cos(tw), st = Math.sin(tw);
+                const off = w * (-o.k * v * v
+                    + o.ruf * Math.sin(uc * o.fr + o.ph + v * 1.3) * v * v * smooth(0.15, 0.6, uc)
+                    + o.ruf * 0.5 * Math.sin(uc * o.fr * 2.3 + o.ph * 2 - v * 2.0) * Math.abs(v) * v * v * uc
+                    - 0.10 * Math.exp(-(v * v) / 0.02));
+                const sv = v * w;
+                const sideAmt = sv * ct - off * st, nAmt = sv * st + off * ct;
+                const rad = rr + nr * nAmt, zloc = zz + nz * nAmt, tang = sideAmt + o.bend * uc * uc * o.L;
+                return [ca * rad - sa * tang, sa * rad + ca * tang, zloc];
+            }
+            function inner(u) { const i = Math.round(clamp(u, 0, 1) * N), ph = PH[i]; return [-Math.cos(ph) * ca, -Math.cos(ph) * sa, Math.sin(ph)]; }
+            return { pos, width, inner };
+        }
+
+        const C = {
+            crimson: [0.82, 0.07, 0.27], pink: [0.95, 0.33, 0.52], pale: [1.0, 0.86, 0.91], deep: [0.46, 0.01, 0.14],
+            nectar: [0.90, 0.82, 0.22], backPink: [0.80, 0.42, 0.55], backGreen: [0.66, 0.70, 0.34],
+            wiltY: [0.88, 0.76, 0.26], wiltP: [0.74, 0.40, 0.50], leafD: [0.10, 0.26, 0.08], leafL: [0.32, 0.52, 0.18],
+        };
+
+        function addPetal(fr, o, mode, nPts, nHair) {
+            const S = petalSurface(o);
+            const spots = [];
+            if (mode !== 'leaf') for (let i = 0; i < (mode === 'lily' ? 110 : 40); i++)
+                spots.push([0.07 + 0.62 * Math.pow(rand(), 1.25), rnd(-0.8, 0.8), rnd(0.004, 0.011) * o.L]);
+            for (let i = 0; i < nPts; i++) {
+                const u = Math.pow(rand(), 0.85), v = rnd(-1, 1), av = Math.abs(v);
+                const P = S.pos(u, v), e = 0.004;
+                const Pu = S.pos(u + e, v), Pv = S.pos(u, v + e);
+                let nl = norm(cross([Pu[0] - P[0], Pu[1] - P[1], Pu[2] - P[2]], [Pv[0] - P[0], Pv[1] - P[1], Pv[2] - P[2]]));
+                const ni = S.inner(u); if (nl[0] * ni[0] + nl[1] * ni[1] + nl[2] * ni[2] < 0) nl = [-nl[0], -nl[1], -nl[2]];
+                let n = fr.dir(nl);
+                const W = fr.pt(P);
+                let front = n[2] > 0; if (!front) n = [-n[0], -n[1], -n[2]];
+                let c;
+                if (mode === 'leaf') {
+                    c = mix3(C.leafD, C.leafL, 0.25 + 0.5 * rand() * u); if (av < 0.06) c = mix3(c, C.leafL, 0.6);
+                } else if (mode === 'wilt') {
+                    c = mix3(C.wiltY, C.wiltP, smooth(0.25, 0.9, av) * 0.8 + 0.15 * Math.sin(u * 9 + v * 3));
+                    c = mix3(c, C.pale, smooth(0.86, 1, av) * 0.8);
+                } else if (front) {
+                    c = mix3(C.crimson, C.pink, smooth(0.3, 0.85, av));
+                    if (av < 0.12 && u > 0.25) c = mix3(c, C.deep, 0.35 * (1 - av / 0.12));
+                    c = mix3(c, C.pale, Math.max(smooth(0.8, 1.0, av), smooth(0.86, 1, u) * 0.6));
+                    const nect = (1 - smooth(0.12, 0.5, u)) * (1 - smooth(0.08, 0.3 + 0.2 * (1 - u), av));
+                    c = mix3(c, C.nectar, nect);
+                } else {
+                    c = mix3(C.backPink, C.backGreen, (1 - smooth(0.0, 0.35, av)) * 0.75);
+                    c = mix3(c, C.pale, smooth(0.8, 1, av) * 0.7);
+                }
+                if (mode !== 'leaf' && (front || mode === 'wilt')) {
+                    const w = S.width(u);
+                    for (let s = 0; s < spots.length; s++) {
+                        const sp = spots[s], du = (u - sp[0]) * o.L, dv = (v - sp[1]) * w;
+                        if (du * du * 0.5 + dv * dv < sp[2] * sp[2]) { c = mix3(c, C.deep, mode === 'lily' ? 0.9 : 0.5); break; }
+                    }
+                }
+                const diff = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
+                let sh = (0.36 + 0.8 * diff) * (0.55 + 0.45 * smooth(0, 0.3, u)) * (0.84 + 0.3 * rand());
+                if (rand() < 0.04) sh *= 1.5;
+                c = [Math.min(1, c[0] * sh), Math.min(1, c[1] * sh), Math.min(1, c[2] * sh)];
+                put(PTS, W, c, [0, 0, 0], rand(), 0);
+                if (i % 14 === 0) surfSamples.push(W);
+            }
+            for (let i = 0; i < nHair; i++) {
+                const u = 0.06 + 0.94 * Math.pow(rand(), 0.8), v = rand() < 0.5 ? -1 : 1;
+                const P = S.pos(u, v), Q = S.pos(Math.min(1.02, u + 0.03 * rnd(-1, 2)), v * 1.3);
+                let d = norm([Q[0] - P[0], Q[1] - P[1], Q[2] - P[2]]);
+                d = norm([d[0] + rnd(-.45, .45), d[1] + rnd(-.45, .45), d[2] + rnd(-.45, .45)]);
+                const len = o.L * rnd(0.025, 0.075) * (rand() < 0.08 ? 2.2 : 1) * (mode === 'leaf' ? 0.6 : 1);
+                const W = fr.pt(P), dirW = fr.dir(d);
+                const V = [dirW[0] * len, dirW[1] * len, dirW[2] * len];
+                const base = mode === 'leaf' ? [0.45, 0.6, 0.3] : mode === 'wilt' ? [0.95, 0.88, 0.6] : [0.97, 0.8, 0.86];
+                const tip = mode === 'leaf' ? [0.7, 0.8, 0.55] : [1, 0.95, 0.96];
+                const seed = rand();
+                put(HAIR, W, base, V, seed, 0); put(HAIR, W, tip, V, seed, 1);
+            }
+        }
+
+        function petalOpts(L, az, inner, droop) {
+            return {
+                L: L * rnd(0.9, 1.06), W: L * (inner ? rnd(0.2, 0.235) : rnd(0.15, 0.18)), az,
+                phi0: droop ? rnd(0.05, 0.25) : rnd(0.7, 0.9),
+                a1: droop ? rnd(0.3, 0.7) : rnd(0.9, 1.25),
+                a2: droop ? rnd(0.2, 1.2) : rnd(1.2, 2.3),
+                tw: rnd(-1.0, 1.0), bend: rnd(-0.18, 0.18), k: rnd(0.22, 0.4),
+                ruf: rnd(0.16, 0.3), fr: rnd(16, 26), ph: rnd(0, TAU),
+            };
+        }
+
+        function addStamens(fr, L, density) {
+            const base = rnd(0, TAU);
+            const stalkN = Math.round(520 * density);
+            for (let i = 0; i < 7; i++) {
+                const pist = i === 6, a = pist ? rnd(0, TAU) : base + i * TAU / 6 + rnd(-.25, .25);
+                const len = L * (pist ? 0.78 : rnd(0.55, 0.68)), spread = pist ? 0.12 : rnd(0.28, 0.42);
+                const ca = Math.cos(a), sa = Math.sin(a);
+                const at = t => { const r = spread * len * t * t, z = len * t * (1 - 0.15 * t); return [ca * r, sa * r, z]; };
+                for (let k = 0; k < stalkN; k++) {
+                    const t = rand(), p = at(t), j = 0.007 * L;
+                    const c = pist ? [0.72, 0.8, 0.42] : mix3([0.80, 0.86, 0.36], [0.97, 0.80, 0.2], t);
+                    const sh = rnd(0.7, 1.15);
+                    put(PTS, fr.pt([p[0] + rnd(-j, j), p[1] + rnd(-j, j), p[2] + rnd(-j, j)]),
+                        [Math.min(1, c[0] * sh), Math.min(1, c[1] * sh), Math.min(1, c[2] * sh)], [0, 0, 0], rand(), 0);
+                }
+                const tip = at(1), t0 = at(0.96), ax = norm([tip[0] - t0[0], tip[1] - t0[1], tip[2] - t0[2]]);
+                const side = norm(cross(ax, [ca, sa, 0.3]));
+                const headN = Math.round((pist ? 160 : 420) * density);
+                const along = pist ? ax : side, o2 = cross(along, pist ? side : ax), hl = (pist ? 0.02 : 0.075) * L;
+                const third = pist ? side : ax;
+                for (let k = 0; k < headN; k++) {
+                    const s = rnd(-1, 1), th = rnd(0, TAU), rr = (pist ? 0.022 : 0.02) * L * Math.sqrt(1 - s * s);
+                    const cth = Math.cos(th), sth = Math.sin(th);
+                    const p = [
+                        tip[0] + along[0] * s * hl + (o2[0] * cth + third[0] * sth) * rr,
+                        tip[1] + along[1] * s * hl + (o2[1] * cth + third[1] * sth) * rr,
+                        tip[2] + along[2] * s * hl + (o2[2] * cth + third[2] * sth) * rr
+                    ];
+                    const c = pist ? [0.45, 0.5, 0.22] : mix3([0.55, 0.2, 0.05], [0.9, 0.5, 0.15], rand());
+                    put(PTS, fr.pt(p), c, [0, 0, 0], rand(), 0);
+                }
+            }
+        }
+
+        function addLily(center, axis, L, opts = {}) {
+            const fr = frame(center, axis), base = rnd(0, TAU), droop = !!opts.wilt;
+            const n = Math.round((opts.n || 15000) * opts.density);
+            const h = Math.round((droop ? 400 : 700) * opts.hair);
+            for (let k = 0; k < 2; k++) for (let i = 0; i < 3; i++) {
+                const az = base + i * TAU / 3 + (k ? TAU / 6 : 0) + rnd(-.12, .12);
+                addPetal(fr, petalOpts(L, az, k === 1, droop), droop ? 'wilt' : 'lily', k ? n : (n * 0.8) | 0, h);
+            }
+            if (!droop) addStamens(fr, L, opts.density);
+        }
+
+        function addLeaf(origin, axis, az, L, prof) {
+            const fr = frame(origin, axis);
+            addPetal(fr, { L, W: L * 0.13, az, phi0: rnd(0.9, 1.3), a1: rnd(0.2, 0.6), a2: rnd(0, 0.5), tw: rnd(-.5, .5), bend: rnd(-.1, .1), k: 0.5, ruf: 0.05, fr: 9, ph: rnd(0, TAU) },
+                'leaf', Math.round(6500 * prof.density), Math.round(160 * prof.hair));
+        }
+
+        function addBud(center, axis, L, prof) {
+            const fr = frame(center, axis);
+            const n = Math.round(9000 * prof.density);
+            for (let i = 0; i < n; i++) {
+                const s = rand(), th = rnd(0, TAU), rib = Math.cos(3 * th);
+                const rad = 0.17 * L * Math.pow(Math.sin(Math.PI * Math.pow(s, 0.72)), 0.8) * (1 + 0.1 * rib);
+                const p = fr.pt([rad * Math.cos(th), rad * Math.sin(th), s * L]);
+                let nrm = fr.dir(norm([Math.cos(th), Math.sin(th), 0.25 - s * 0.5]));
+                if (nrm[2] < 0) nrm = [-nrm[0], -nrm[1], -nrm[2]];
+                let c = mix3([0.28, 0.46, 0.14], [0.88, 0.84, 0.3], smooth(0.05, 0.55, s));
+                if (rib < -0.75) c = mix3(c, [0.3, 0.4, 0.1], 0.6);
+                const sh = (0.3 + 0.8 * Math.max(0, nrm[0] * LIGHT[0] + nrm[1] * LIGHT[1] + nrm[2] * LIGHT[2])) * rnd(0.85, 1.15);
+                put(PTS, p, [Math.min(1, c[0] * sh), Math.min(1, c[1] * sh), Math.min(1, c[2] * sh)], [0, 0, 0], rand(), 0);
+                if (i % 14 === 0) surfSamples.push(p);
+                if (i % 22 === 0 && rand() < prof.hair) {
+                    const dir = fr.dir(norm([Math.cos(th) + rnd(-.4, .4), Math.sin(th) + rnd(-.4, .4), rnd(-.3, .5)]));
+                    const sc = L * rnd(0.02, 0.05);
+                    const d = [dir[0] * sc, dir[1] * sc, dir[2] * sc];
+                    const seed = rand(); put(HAIR, p, [0.9, 0.88, 0.5], d, seed, 0); put(HAIR, p, [1, 1, 0.85], d, seed, 1);
+                }
+            }
+        }
+
+        function addStem(a, ctrl, b, rad, prof) {
+            const n = Math.round(4200 * prof.density);
+            for (let i = 0; i < n; i++) {
+                const t = rand(), m = 1 - t, th = rnd(0, TAU);
+                const m2 = m * m, mt2 = 2 * m * t, t2 = t * t;
+                const cx = m2 * a[0] + mt2 * ctrl[0] + t2 * b[0];
+                const cy = m2 * a[1] + mt2 * ctrl[1] + t2 * b[1];
+                const cz = m2 * a[2] + mt2 * ctrl[2] + t2 * b[2];
+                const nx = Math.cos(th), nz = Math.sin(th);
+                const p = [cx + nx * rad, cy, cz + nz * rad];
+                const sh = (0.25 + 0.75 * Math.max(0, nx * LIGHT[0] + Math.abs(nz) * LIGHT[2])) * rnd(0.8, 1.15);
+                put(PTS, p, [0.22 * sh, 0.42 * sh, 0.13 * sh], [0, 0, 0], rand(), 0);
+                if (i % 40 === 0) surfSamples.push(p);
+            }
+        }
+
+        function buildScene() {
+            _s = 20261110;
+            PTS = []; HAIR = []; CONN = []; surfSamples = [];
+            const prof = getQualityProfile();
+
+            const root = [0.12, -2.5, -0.35];
+            const F = [
+                { c: [-0.52, 0.80, 0.00], a: [-0.72, 0.28, 0.63], L: 1.15 },
+                { c: [0.52, 0.18, 0.28], a: [0.30, 0.02, 0.95], L: 1.2 },
+                { c: [-0.60, -0.85, 0.12], a: [-0.42, -0.5, 0.75], L: 1.18 },
+            ];
+            const wilt = { c: [0.78, -0.8, -0.1], a: [0.22, -0.95, 0.2], L: 0.95 };
+            const bud = { c: [0.34, 1.2, -0.3], a: [0.25, 0.95, 0.15], L: 0.72 };
+            for (const f of [...F, wilt, bud]) {
+                const ax = norm(f.a), back = [f.c[0] - ax[0] * 0.7, f.c[1] - ax[1] * 0.7 - 0.3, f.c[2] - ax[2] * 0.7];
+                addStem(f.c, back, root, 0.032, prof);
+            }
+            addLeaf([0.05, 0.75, -0.3], [0.2, 0.9, 0.3], 0.3, 0.9, prof);
+            addLeaf([0.1, -0.2, -0.3], [-0.1, 0.9, 0.3], 2.6, 0.85, prof);
+            addLeaf([0.2, -0.5, -0.35], [0.5, 0.7, 0.3], 0.0, 0.95, prof);
+            addLeaf([0.1, -1.4, -0.3], [-0.5, 0.6, 0.4], 3.3, 0.8, prof);
+            addLeaf([0.55, 0.9, -0.4], [0.6, 0.6, 0.2], 0.4, 0.7, prof);
+            addBud(bud.c, bud.a, bud.L, prof);
+            addLily(wilt.c, wilt.a, wilt.L, { wilt: true, n: 9000, density: prof.density, hair: prof.hair });
+            for (const f of F) addLily(f.c, f.a, f.L, { density: prof.density, hair: prof.hair });
+
+            const bins = new Map(), bh = 0.022;
+            surfSamples.forEach((p, i) => { const k = Math.floor(p[1] / bh); if (!bins.has(k)) bins.set(k, []); bins.get(k).push(i); });
+            const targetConn = Math.round(6000 * prof.conn);
+            let made = 0, guard = 0;
+            while (made < targetConn && guard++ < 200000) {
+                const a = surfSamples[rand() * surfSamples.length | 0];
+                const row = bins.get(Math.floor(a[1] / bh) + (rand() * 3 | 0) - 1); if (!row) continue;
+                const b = surfSamples[row[rand() * row.length | 0]], dx = Math.abs(a[0] - b[0]);
+                if (dx < 0.25 || dx > 1.3) continue;
+                const z = Math.min(a[2], b[2]) - rnd(0.2, 0.5), g = rnd(0.3, 0.9);
+                const col = [g, g * 0.95, g * 0.93];
+                put(CONN, [a[0], a[1], z], col, [0, 0, 0], rand(), 0);
+                put(CONN, [b[0], b[1], z], col, [0, 0, 0], rand(), 0);
+                made++;
+            }
+        }
+
+        const VS = `
+attribute vec3 aPos, aCol, aVec; attribute vec2 aSF;
+uniform mat3 uR; uniform float uT, uF, uAsp, uPs, uAlpha, uBias, uHair, uYOff; uniform vec2 uScreenOff;
+varying vec4 vC;
+vec3 flow(vec3 p, float t){
+  return vec3(
+    sin(p.y*1.9 + t*0.55) + 0.6*sin(p.z*3.1 + p.x*1.3 + t*0.37),
+    sin(p.x*2.2 + t*0.47 + 1.7) + 0.6*sin(p.z*2.7 - t*0.41 + p.y*0.9),
+    sin(p.x*2.9 + p.y*1.1 + t*0.43) + 0.6*sin(p.y*2.5 - t*0.52));
+}
+void main(){
+  float s = aSF.x, tip = aSF.y;
+  vec3 p = aPos;
+  p += 0.045 * flow(p, uT);
+  p += 0.012 * flow(p*3.7 + 4.0, uT*1.9);
+  p += 0.0035 * vec3(sin(uT*2.3 + s*90.0), cos(uT*2.9 + s*70.0), sin(uT*1.7 + s*50.0));
+  vec3 hv = aVec * uHair * (0.7 + 0.5*sin(uT*1.4 + s*40.0));
+  hv += length(aVec) * 0.4 * vec3(sin(uT*2.1 + s*61.0), cos(uT*1.7 + s*47.0), sin(uT*1.3 + s*29.0));
+  p += tip * hv;
+  vec3 q = uR * p;
+  float w = 6.0 - q.z;
+  gl_Position = vec4(q.x*uF/uAsp + uScreenOff.x*w, (q.y + uYOff)*uF + uScreenOff.y*w, (-q.z*0.15 - uBias)*w, w);
+  gl_PointSize = uPs * 6.0 / w;
+  vC = vec4(aCol, uAlpha * (1.0 - 0.45*tip));
+}`;
+        const FS = `precision mediump float; varying vec4 vC; void main(){ gl_FragColor = vC; }`;
+        function sh(type, src) {
+            const s = gl.createShader(type);
+            gl.shaderSource(s, src);
+            gl.compileShader(s);
+            if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+            return s;
+        }
+        const prog = gl.createProgram();
+        gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS));
+        gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+        gl.linkProgram(prog);
+        gl.useProgram(prog);
+
+        const loc = {}; for (const n of ['aPos', 'aCol', 'aVec', 'aSF']) loc[n] = gl.getAttribLocation(prog, n);
+        const U = {}; for (const n of ['uR', 'uT', 'uF', 'uAsp', 'uPs', 'uAlpha', 'uBias', 'uHair', 'uYOff', 'uScreenOff']) U[n] = gl.getUniformLocation(prog, n);
+
+        const B = { pts: null, hair: null, conn: null };
+        function uploadBuffer(existing, arr) {
+            const b = existing ? existing.b : gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, b);
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW);
+            return { b, n: arr.length / 11 };
+        }
+        function rebuildBuffers() {
+            buildScene();
+            B.pts = uploadBuffer(B.pts, PTS);
+            B.hair = uploadBuffer(B.hair, HAIR);
+            B.conn = uploadBuffer(B.conn, CONN);
+            // Release large JS arrays after GPU upload
+            PTS = HAIR = CONN = surfSamples = [];
+        }
+        rebuildBuffers();
+
+        function bind(o) {
+            gl.bindBuffer(gl.ARRAY_BUFFER, o.b);
+            const S = 44;
+            gl.enableVertexAttribArray(loc.aPos); gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, S, 0);
+            gl.enableVertexAttribArray(loc.aCol); gl.vertexAttribPointer(loc.aCol, 3, gl.FLOAT, false, S, 12);
+            gl.enableVertexAttribArray(loc.aVec); gl.vertexAttribPointer(loc.aVec, 3, gl.FLOAT, false, S, 24);
+            gl.enableVertexAttribArray(loc.aSF); gl.vertexAttribPointer(loc.aSF, 2, gl.FLOAT, false, S, 36);
+        }
+
+        let W = 1, H = 1, DPR = 1;
+        function resize() {
+            const prof = getQualityProfile();
+            DPR = Math.min(window.devicePixelRatio || 1, prof.dprCap);
+            W = window.innerWidth; H = window.innerHeight;
+            cv.width = Math.max(1, Math.round(W * DPR));
+            cv.height = Math.max(1, Math.round(H * DPR));
+            gl.viewport(0, 0, cv.width, cv.height);
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // Smooth camera state (orbit + hover parallax + zoom)
+        const cam = {
+            yaw: 0, pitch: 0, tYaw: 0, tPitch: 0,
+            velYaw: 0, velPitch: 0,
+            hoverX: 0, hoverY: 0, tHoverX: 0, tHoverY: 0,
+            zoom: 1, tZoom: 1
+        };
+
+        const pointers = new Map();
+        let lastPinchDist = 0;
+        let lastTapTime = 0;
+        let dragMoved = false;
+
+        function getPinchDist() {
+            const pts = Array.from(pointers.values());
+            if (pts.length < 2) return 0;
+            return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        }
+
+        cv.addEventListener('pointerdown', e => {
+            cv.setPointerCapture(e.pointerId);
+            pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
+            dragMoved = false;
+            if (pointers.size === 1) {
+                cam.velYaw = 0;
+                cam.velPitch = 0;
+            } else if (pointers.size === 2) {
+                lastPinchDist = getPinchDist();
+            }
+        });
+
+        cv.addEventListener('pointermove', e => {
+            if (pointers.has(e.pointerId)) {
+                const prev = pointers.get(e.pointerId);
+                const dx = e.clientX - prev.x;
+                const dy = e.clientY - prev.y;
+                pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
+
+                if (pointers.size === 1) {
+                    if (Math.abs(dx) > 1.5 || Math.abs(dy) > 1.5) dragMoved = true;
+                    const sens = 2.4 / Math.max(320, Math.min(W, H));
+                    cam.tYaw += dx * sens;
+                    cam.tPitch = clamp(cam.tPitch + dy * sens, -0.75, 0.75);
+                    cam.velYaw = dx * sens * 14;
+                    cam.velPitch = dy * sens * 14;
+                } else if (pointers.size === 2) {
+                    dragMoved = true;
+                    const dist = getPinchDist();
+                    if (lastPinchDist > 0 && dist > 0) {
+                        cam.tZoom = clamp(cam.tZoom * (dist / lastPinchDist), 0.65, 2.4);
+                    }
+                    lastPinchDist = dist;
+                }
+            } else if (e.pointerType === 'mouse') {
+                cam.tHoverX = (e.clientX / W) * 2 - 1;
+                cam.tHoverY = (e.clientY / H) * 2 - 1;
+            }
+        });
+
+        function endPointer(e) {
+            const wasSingle = pointers.size === 1;
+            pointers.delete(e.pointerId);
+            if (pointers.size < 2) lastPinchDist = 0;
+
+            if (wasSingle && !dragMoved) {
+                const now = performance.now();
+                if (now - lastTapTime < 300) {
+                    resetView();
+                    lastTapTime = 0;
+                } else {
+                    lastTapTime = now;
+                }
+            }
+        }
+        cv.addEventListener('pointerup', endPointer);
+        cv.addEventListener('pointercancel', endPointer);
+
+        cv.addEventListener('wheel', e => {
+            e.preventDefault();
+            const factor = Math.exp(-e.deltaY * 0.0012);
+            cam.tZoom = clamp(cam.tZoom * factor, 0.65, 2.4);
+        }, { passive: false });
+
+        // Controls & UI
+        let t = 0, last = performance.now(), rafId = 0;
+        const btnReset = document.getElementById('btnReset');
+        const btnQuality = document.getElementById('btnQuality');
+        const qualityLabel = document.getElementById('qualityLabel');
+        const hud = document.getElementById('hud');
+        const btnUi = document.getElementById('btnUi');
+        const hint = document.getElementById('hint');
+
+        // Music & Synced Lyrics
+        const bgm = document.getElementById('bgm');
+        const btnSong = document.getElementById('btnSong');
+        const iconSongPlay = document.getElementById('iconSongPlay');
+        const iconSongPause = document.getElementById('iconSongPause');
+        const songLabel = document.getElementById('songLabel');
+        const lyricsPanel = document.getElementById('lyricsPanel');
+        const lyricsScroll = document.getElementById('lyricsScroll');
+        const songTitleText = document.getElementById('songTitleText');
+        const songTimeEl = document.getElementById('songTime');
+        const progressBar = document.getElementById('progressBar');
+        const progressFill = document.getElementById('progressFill');
+        const btnCloseLyrics = document.getElementById('btnCloseLyrics');
+        const btnBack5 = document.getElementById('btnBack5');
+        const btnFwd5 = document.getElementById('btnFwd5');
+        const btnLyricsPlay = document.getElementById('btnLyricsPlay');
+        const iconLyricsPlay = document.getElementById('iconLyricsPlay');
+        const iconLyricsPause = document.getElementById('iconLyricsPause');
+
+        // Embedded fallback from song.lrc so it works even via file:// without CORS issues
+        const DEFAULT_LYRICS = `
+[ar: Post Malone]
+[ti: Sunflower]
+[00:03.82]Ayy, ayy, ayy, ayy (ooh)
+[00:08.75]Ooh, ooh, ooh, oooh (ooh)
+[00:14.36]Ayy, ayy
+[00:19.38]Ooh, ooh, ooh, oooh
+[00:26.99]Needless to say, I keep her in check
+[00:29.48]She was all bad-bad, nevertheless (yeah)
+[00:32.42]Callin' it quits now, baby, I'm a wreck (wreck)
+[00:35.22]Crash at my place, baby, you're a wreck (wreck)
+[00:37.48]Needless to say, I'm keeping her in check
+[00:40.08]She was all bad-bad, nevertheless
+[00:43.00]Callin' it quits now, baby, I'm a wreck
+[00:45.61]Crash at my place, baby, you're a wreck
+[00:48.27]Thinkin' in a bad way, losin' your grip
+[00:50.83]Screamin' at my face, baby, don't trip
+[00:53.57]Someone took a big L, don't know how that felt
+[00:56.22]Lookin' at you sideways, party on tilt
+[00:59.06]Ooh-ooh, some things you just can't refuse
+[01:04.15]She wanna ride me like a cruise
+[01:06.58]And I'm not tryna lose
+[01:10.47]Then you're left in the dust
+[01:13.27]Unless I stuck by ya
+[01:15.87]You're the sunflower
+[01:18.87]I think your love would be too much
+[01:21.12]Or you'll be left in the dust
+[01:24.01]Unless I stuck by ya
+[01:26.46]You're the sunflower
+[01:29.15]You're the sunflower
+[01:31.29]Every time I'm leavin' on ya
+[01:33.76]You don't make it easy, no, no
+[01:36.69]Wish I could be there for ya
+[01:39.33]Give me a reason to go
+[01:42.49]Every time I'm walkin' out
+[01:44.24]I can hear you tellin' me to turn around
+[01:47.19]Fightin' for my trust and you won't back down
+[01:49.75]Even if we gotta risk it all right now, oh
+[01:52.83]I know you're scared of the unknown (known)
+[01:55.27]You don't wanna be alone (alone)
+[01:57.97]I know I always come and go (and go)
+[02:00.45]But it's out of my control
+[02:03.56]And you'll be left in the dust
+[02:06.77]Unless I stuck by ya
+[02:09.46]You're the sunflower
+[02:12.16]I think your love would be too much
+[02:14.42]Or you'll be left in the dust
+[02:17.40]Unless I stuck by ya
+[02:19.43]You're the sunflower
+[02:22.45]You're the sunflower
+[02:24.75]Yeah
+`;
+
+        let lyrics = [];
+        let activeLyricIdx = -1;
+        let songActive = false;
+
+        function fmtTime(sec) {
+            if (!isFinite(sec) || sec < 0) return '0:00';
+            const m = Math.floor(sec / 60);
+            const s = Math.floor(sec % 60);
+            return `${m}:${s < 10 ? '0' : ''}${s}`;
+        }
+
+        function parseLRC(raw) {
+            const lines = raw.split(/\r?\n/);
+            const out = [];
+            let title = '', artist = '';
+            const timeRe = /\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g;
+            for (const line of lines) {
+                const ti = line.match(/^\[ti:(.+)\]$/i);
+                if (ti) { title = ti[1].trim(); continue; }
+                const ar = line.match(/^\[ar:(.+)\]$/i);
+                if (ar) { artist = ar[1].trim(); continue; }
+                const times = [];
+                let m;
+                timeRe.lastIndex = 0;
+                while ((m = timeRe.exec(line)) !== null) {
+                    const min = parseInt(m[1], 10);
+                    const sec = parseInt(m[2], 10);
+                    const ms = m[3] ? parseInt(m[3].padEnd(3, '0'), 10) : 0;
+                    times.push(min * 60 + sec + ms / 1000);
+                }
+                const text = line.replace(timeRe, '').trim();
+                if (times.length && text) {
+                    for (const tSec of times) out.push({ time: tSec, text });
+                }
+            }
+            out.sort((a, b) => a.time - b.time);
+            if (title || artist) {
+                songTitleText.textContent = [title, artist].filter(Boolean).join(' — ');
+            }
+            return out;
+        }
+
+        function renderLyrics(parsed) {
+            lyrics = parsed;
+            activeLyricIdx = -1;
+            lyricsScroll.innerHTML = '';
+            lyrics.forEach((item, idx) => {
+                const div = document.createElement('div');
+                div.className = 'lyric-line';
+                div.textContent = item.text;
+                div.dataset.idx = idx;
+                div.addEventListener('click', () => {
+                    bgm.currentTime = item.time;
+                    if (bgm.paused) toggleSong();
+                    syncLyrics(true);
+                });
+                lyricsScroll.appendChild(div);
+            });
+        }
+
+        function syncLyrics(forceScroll = false) {
+            const cur = bgm.currentTime || 0;
+            const dur = bgm.duration || 0;
+            songTimeEl.textContent = `${fmtTime(cur)} / ${fmtTime(dur)}`;
+            progressFill.style.width = dur > 0 ? `${clamp((cur / dur) * 100, 0, 100)}%` : '0%';
+
+            if (!lyrics.length) return;
+            let idx = -1;
+            for (let i = 0; i < lyrics.length; i++) {
+                if (cur >= lyrics[i].time) idx = i;
+                else break;
+            }
+            if (idx !== activeLyricIdx || forceScroll) {
+                activeLyricIdx = idx;
+                const children = lyricsScroll.children;
+                for (let i = 0; i < children.length; i++) {
+                    const el = children[i];
+                    el.classList.toggle('current', i === idx);
+                    el.classList.toggle('past', idx !== -1 && i < idx);
+                }
+                if (idx >= 0 && children[idx]) {
+                    const target = children[idx];
+                    const top = target.offsetTop - lyricsScroll.clientHeight * 0.42 + target.clientHeight * 0.5;
+                    lyricsScroll.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+                }
+            }
+        }
+
+        async function initLyrics() {
+            try {
+                const res = await fetch('song.lrc');
+                if (res.ok) {
+                    const txt = await res.text();
+                    const parsed = parseLRC(txt);
+                    if (parsed.length) { renderLyrics(parsed); return; }
+                }
+            } catch (_) { /* ignore when opened via file:// */ }
+            renderLyrics(parseLRC(DEFAULT_LYRICS));
+        }
+        initLyrics();
+
+        progressBar.addEventListener('click', e => {
+            if (!bgm.duration) return;
+            const rect = progressBar.getBoundingClientRect();
+            const ratio = clamp((e.clientX - rect.left) / rect.width, 0, 1);
+            bgm.currentTime = ratio * bgm.duration;
+            syncLyrics(true);
+        });
+
+        function updateSongUI(playing, keepPanelOpen = songActive) {
+            songActive = keepPanelOpen;
+            iconSongPlay.style.display = playing ? 'none' : 'block';
+            iconSongPause.style.display = playing ? 'block' : 'none';
+            songLabel.textContent = playing ? 'Pause Song' : 'Play Song';
+            btnSong.classList.toggle('active', playing);
+
+            iconLyricsPlay.style.display = playing ? 'none' : 'block';
+            iconLyricsPause.style.display = playing ? 'block' : 'none';
+
+            lyricsPanel.classList.toggle('active', songActive);
+            lyricsPanel.classList.toggle('playing', playing);
+        }
+
+        function toggleSong() {
+            if (bgm.paused) {
+                bgm.play().then(() => {
+                    updateSongUI(true, true);
+                    syncLyrics(true);
+                }).catch(() => {
+                    songTitleText.textContent = 'Unable to play song.mp3';
+                    updateSongUI(false, true);
+                });
+            } else {
+                bgm.pause();
+                updateSongUI(false, true);
+            }
+        }
+
+        function closeLyrics() {
+            if (!bgm.paused) bgm.pause();
+            updateSongUI(false, false);
+        }
+
+        function seekBy(deltaSec) {
+            const dur = bgm.duration || 0;
+            const target = Math.max(0, (bgm.currentTime || 0) + deltaSec);
+            bgm.currentTime = dur > 0 ? Math.min(dur, target) : target;
+            syncLyrics(true);
+        }
+
+        btnSong.addEventListener('click', toggleSong);
+        btnLyricsPlay.addEventListener('click', toggleSong);
+        btnCloseLyrics.addEventListener('click', closeLyrics);
+        btnBack5.addEventListener('click', () => seekBy(-5));
+        btnFwd5.addEventListener('click', () => seekBy(5));
+
+        bgm.addEventListener('timeupdate', () => syncLyrics(false));
+        bgm.addEventListener('loadedmetadata', () => syncLyrics(false));
+        bgm.addEventListener('ended', () => updateSongUI(false, true));
+
+        function resetView() {
+            cam.tYaw = 0; cam.tPitch = 0;
+            cam.velYaw = 0; cam.velPitch = 0;
+            cam.tZoom = 1;
+        }
+
+        btnReset.addEventListener('click', resetView);
+        btnQuality.addEventListener('click', () => {
+            const order = ['auto', 'high', 'eco'];
+            qualityMode = order[(order.indexOf(qualityMode) + 1) % order.length];
+            const names = { auto: 'Auto', high: 'High', eco: 'Eco' };
+            qualityLabel.textContent = names[qualityMode];
+            resize();
+            rebuildBuffers();
+        });
+
+        let uiHidden = false;
+        btnUi.addEventListener('click', () => {
+            uiHidden = !uiHidden;
+            hud.classList.toggle('hidden', uiHidden);
+        });
+
+        window.addEventListener('keydown', e => {
+            if (e.key === ' ') { toggleSong(); e.preventDefault(); }
+            if (e.key === 'r' || e.key === 'R') resetView();
+            if (e.key === 'ArrowLeft' && songActive) { seekBy(-5); e.preventDefault(); }
+            if (e.key === 'ArrowRight' && songActive) { seekBy(5); e.preventDefault(); }
+        });
+
+        // Show subtle gesture hint briefly on load
+        setTimeout(() => hint.classList.add('visible'), 350);
+        setTimeout(() => hint.classList.remove('visible'), 4200);
+
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) last = performance.now();
+        });
+
+        let curOffX = 0, curOffY = 0, curMusicScale = 1;
+        let firstFrame = true;
+        function frameLoop(now) {
+            rafId = requestAnimationFrame(frameLoop);
+            if (document.hidden) return;
+
+            const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+            last = now;
+            t += dt;
+
+            // Apply subtle inertia when not dragging
+            if (pointers.size === 0) {
+                cam.tYaw += cam.velYaw * dt;
+                cam.tPitch = clamp(cam.tPitch + cam.velPitch * dt, -0.75, 0.75);
+                const decay = Math.exp(-5.5 * dt);
+                cam.velYaw *= decay;
+                cam.velPitch *= decay;
+            }
+
+            // Frame-rate independent damping (smooth on 60Hz, 90Hz, 120Hz)
+            const k = 1 - Math.exp(-8.5 * dt);
+            cam.yaw += (cam.tYaw - cam.yaw) * k;
+            cam.pitch += (cam.tPitch - cam.pitch) * k;
+            cam.hoverX += (cam.tHoverX - cam.hoverX) * k;
+            cam.hoverY += (cam.tHoverY - cam.hoverY) * k;
+            cam.zoom += (cam.tZoom - cam.zoom) * k;
+
+            const asp = cv.width / cv.height;
+            const portraitLayout = W < 768 || (asp < 1 && W <= 900);
+            const tOffX = songActive ? (portraitLayout ? -0.18 : -0.44) : 0;
+            const tOffY = songActive ? (portraitLayout ? 0.36 : 0.0) : 0;
+            const tMusicScale = songActive ? (portraitLayout ? 0.66 : 0.72) : 1.0;
+
+            const mk = 1 - Math.exp(-4.5 * dt);
+            curOffX += (tOffX - curOffX) * mk;
+            curOffY += (tOffY - curOffY) * mk;
+            curMusicScale += (tMusicScale - curMusicScale) * mk;
+
+            if (songActive && !bgm.paused) syncLyrics(false);
+
+            const ay = Math.sin(t * 0.23) * 0.10 + cam.yaw + cam.hoverX * 0.22;
+            const ax = Math.sin(t * 0.17 + 1) * 0.04 + cam.pitch + cam.hoverY * 0.14;
+            const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(ax), sx = Math.sin(ax);
+            // R = Rx * Ry (column-major)
+            const R = [cy, sx * sy, -cx * sy, 0, cx, sx, sy, -sx * cy, cx * cy];
+
+            const baseF = asp < 1
+                ? Math.min(6 / 2.25, 6 * asp / 2.05)   // comfortable portrait framing on mobile
+                : Math.min(6 / 2.0, 6 * asp / 1.8);
+            const yOff = asp < 1 ? 0.28 : 0.22;
+            const psBase = Math.max(1.75, Math.min(cv.height, cv.width * 1.2) / 900 * 2.5);
+            const effZoom = cam.zoom * curMusicScale;
+
+            gl.depthMask(true);
+            gl.clearColor(0, 0, 0, 1);
+            gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+            gl.enable(gl.DEPTH_TEST);
+            gl.depthFunc(gl.LEQUAL);
+
+            gl.uniformMatrix3fv(U.uR, false, R);
+            gl.uniform1f(U.uT, t);
+            gl.uniform1f(U.uAsp, asp);
+            gl.uniform1f(U.uF, baseF * effZoom);
+            gl.uniform1f(U.uYOff, yOff);
+            gl.uniform2f(U.uScreenOff, curOffX, curOffY);
+            gl.uniform1f(U.uPs, psBase * Math.sqrt(effZoom));
+            gl.uniform1f(U.uHair, 1.0 + 0.45 * Math.sin(t * 0.55));
+
+            gl.disable(gl.BLEND);
+            gl.depthMask(true);
+            gl.uniform1f(U.uAlpha, 1);
+            gl.uniform1f(U.uBias, 0);
+            bind(B.pts);
+            gl.drawArrays(gl.POINTS, 0, B.pts.n);
+
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+            gl.depthMask(false);
+            gl.uniform1f(U.uAlpha, 0.2);
+            bind(B.conn);
+            gl.drawArrays(gl.LINES, 0, B.conn.n);
+
+            gl.uniform1f(U.uAlpha, 0.7);
+            gl.uniform1f(U.uBias, 0.004);
+            bind(B.hair);
+            gl.drawArrays(gl.LINES, 0, B.hair.n);
+
+            if (firstFrame) {
+                firstFrame = false;
+                cv.classList.add('ready');
+            }
+        }
+        rafId = requestAnimationFrame(frameLoop);
+    </script>
+</body>
+
+</html>
